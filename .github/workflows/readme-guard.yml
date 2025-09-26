@@ -1,0 +1,34 @@
+name: README Guard (canonical tag)
+
+on:
+  pull_request:
+    branches: [ main ]
+  schedule:
+    - cron: "17 3 * * *"   # auditoría diaria (UTC)
+  workflow_dispatch: {}
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout PR/base
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch tags
+        run: git fetch --tags --force --prune
+
+      - name: Compare README vs canonical
+        env:
+          CANON_TAG: release/20250924T151241Z_prod_1153fa1_canon
+        run: |
+          set -euo pipefail
+          git show "$CANON_TAG:README.md" > /tmp/README.canon.md
+          git show "origin/main:README.md" > /tmp/README.main.md || cp README.md /tmp/README.main.md
+          if ! diff -u /tmp/README.canon.md /tmp/README.main.md >/dev/null; then
+            echo "::error title=README diverge::main no coincide con el tag canónico $CANON_TAG"
+            exit 1
+          fi
